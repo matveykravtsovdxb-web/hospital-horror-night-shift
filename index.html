@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>🐾 Animal Hospital – Intro</title>
+    <style>
+        /* ── Reset & base ── */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0a0a1a;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            color: #fff;
+            user-select: none;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+        }
+
+        /* ── UI Overlay ── */
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 12px 14px 16px;
+            background: rgba(0, 0, 0, 0.2);
+        }
+        #ui>* {
+            pointer-events: auto;
+        }
+
+        #stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(6px);
+            border-radius: 20px;
+            padding: 10px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #b0b8d0;
+            white-space: nowrap;
+        }
+        .stat .icon {
+            font-size: 1.1rem;
+        }
+        .stat .value {
+            color: #fff;
+            font-weight: 700;
+            min-width: 24px;
+            text-align: center;
+        }
+        .stat .value.gold {
+            color: #ffd866;
+        }
+        .stat .value.cyan {
+            color: #6dc9ff;
+        }
+        .stat .value.danger {
+            color: #ff5e7a;
+        }
+        .stat .value.death {
+            color: #ff3333;
+        }
+        #sanity-wrap {
+            flex: 1;
+            min-width: 60px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 0 4px;
+            position: relative;
+        }
+        #sanity-bar {
+            height: 100%;
+            width: 100%;
+            border-radius: 12px;
+            background: linear-gradient(90deg, #00d4aa, #6dc9ff);
+            transition: width 0.4s ease, background 0.4s ease;
+        }
+        #sanity-warning {
+            position: absolute;
+            right: -4px;
+            top: -2px;
+            font-size: 0.6rem;
+            color: #ff5e7a;
+            display: none;
+            animation: blink 0.5s infinite;
+        }
+        @keyframes blink {
+            0%,
+            100% {
+                opacity: 0;
+            }
+            50% {
+                opacity: 1;
+            }
+        }
+
+        #meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            color: #7880a0;
+            padding: 4px 6px 0;
+            letter-spacing: 0.3px;
+            text-transform: uppercase;
+        }
+        #meta strong {
+            color: #b0c0e0;
+            font-weight: 600;
+        }
+
+        #inspection-box {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(6px);
+            border-radius: 18px;
+            padding: 12px 16px;
+            margin: 8px 0 6px;
+            border-left: 3px solid rgba(0, 180, 255, 0.2);
+            text-align: center;
+            font-size: 0.9rem;
+            color: #c8d8f0;
+            min-height: 48px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+            word-break: break-word;
+            flex-direction: column;
+            gap: 4px;
+        }
+        #inspection-box .hint {
+            color: #5a7a9a;
+            font-style: italic;
+        }
+        #inspection-box .danger {
+            color: #ff6b7a;
+            font-weight: 600;
+        }
+        #inspection-box .safe {
+            color: #6ddfa0;
+            font-weight: 600;
+        }
+        #inspection-box .warning {
+            color: #ffb347;
+            font-weight: 600;
+        }
+        #inspection-box .medicine-hint {
+            color: #fdcb6e;
+            font-weight: 700;
+            background: rgba(253, 203, 110, 0.15);
+            padding: 2px 12px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+        #inspection-box .fake-hint {
+            color: #ff6b7a;
+            font-weight: 700;
+            background: rgba(255, 0, 0, 0.15);
+            padding: 2px 12px;
+            border-radius: 30px;
+            display: inline-block;
+            text-decoration: line-through;
+        }
+        #inspection-box .real-hint {
+            color: #6ddfa0;
+            font-weight: 700;
+            background: rgba(0, 255, 100, 0.15);
+            padding: 2px 12px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+        #inspection-box .tap-counter {
+            color: #ffd866;
+            font-weight: 700;
+            font-size: 1.2rem;
+        }
+
+        #controls {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        #tool-row {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .tool-btn {
+            flex: 1;
+            min-width: 60px;
+            max-width: 100px;
+            padding: 8px 4px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.04);
+            color: #a8b8d8;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            touch-action: manipulation;
+            backdrop-filter: blur(2px);
+            transition: all 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 2px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .tool-btn .tool-icon {
+            font-size: 1.4rem;
+            line-height: 1;
+        }
+        .tool-btn:active {
+            transform: scale(0.92);
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .tool-btn.active {
+            background: rgba(0, 180, 255, 0.15);
+            border-color: rgba(0, 180, 255, 0.3);
+            color: #8ccbff;
+        }
+        .tool-btn:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+            transform: none !important;
+        }
+
+        #action-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            flex: 1;
+            min-width: 80px;
+            padding: 14px 6px;
+            border: none;
+            border-radius: 18px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.15s;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .action-btn:active {
+            transform: scale(0.94);
+        }
+        .action-btn.admit {
+            background: linear-gradient(135deg, #00b894, #00a37a);
+            color: #fff;
+        }
+        .action-btn.reject {
+            background: linear-gradient(135deg, #e8435e, #c0395a);
+            color: #fff;
+        }
+        .action-btn.room {
+            background: linear-gradient(135deg, #6c5ce7, #341f97);
+            color: #fff;
+        }
+        .action-btn.medicine {
+            background: linear-gradient(135deg, #fdcb6e, #f39c12);
+            color: #1a1a2e;
+            flex: 0 0 auto;
+            min-width: 70px;
+            padding: 10px 12px;
+        }
+        .action-btn:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+            transform: none !important;
+        }
+
+        #medicine-row {
+            display: none;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 4px;
+        }
+        #medicine-row.show {
+            display: flex;
+        }
+
+        #coffee-shop-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 4px;
+        }
+        .coffee-btn,
+        .shop-btn {
+            padding: 8px 18px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.04);
+            color: #d4b07a;
+            font-weight: 600;
+            font-size: 0.8rem;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.2s;
+            backdrop-filter: blur(2px);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.2);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .coffee-btn:active,
+        .shop-btn:active {
+            transform: scale(0.94);
+            background: rgba(255, 255, 255, 0.08);
+        }
+        .coffee-btn:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+        .shop-btn {
+            color: #6dc9ff;
+            border-color: rgba(0, 180, 255, 0.15);
+        }
+
+        /* ── Shop Modal ── */
+        #shop-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(8px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            padding: 20px;
+        }
+        #shop-overlay.open {
+            display: flex;
+        }
+        #shop-panel {
+            background: rgba(16, 16, 40, 0.95);
+            border-radius: 32px;
+            padding: 28px 24px 24px;
+            max-width: 400px;
+            width: 100%;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.8);
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        #shop-panel h2 {
+            text-align: center;
+            font-size: 1.6rem;
+            margin-bottom: 16px;
+            color: #ffd866;
+        }
+        .shop-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        .shop-item .item-info {
+            display: flex;
+            flex-direction: column;
+        }
+        .shop-item .item-name {
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        .shop-item .item-desc {
+            font-size: 0.75rem;
+            color: #8890b0;
+        }
+        .shop-item .item-price {
+            color: #ffd866;
+            font-weight: 700;
+        }
+        .shop-item .buy-btn {
+            padding: 6px 16px;
+            border-radius: 30px;
+            border: none;
+            background: linear-gradient(135deg, #00b894, #00a37a);
+            color: #fff;
+            font-weight: 600;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.15s;
+        }
+        .shop-item .buy-btn:active {
+            transform: scale(0.92);
+        }
+        .shop-item .buy-btn:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+        #close-shop {
+            display: block;
+            margin: 16px auto 0;
+            padding: 10px 30px;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.04);
+            color: #a0b0d0;
+            font-size: 0.9rem;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.2s;
+        }
+        #close-shop:active {
+            transform: scale(0.94);
+        }
+
+        /* ── Jumpscare overlay ── */
+        #jumpscare {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 200;
+            animation: flash 0.15s ease;
+        }
+        #jumpscare.show {
+            display: flex;
+        }
+        #jumpscare .scary-face {
+            font-size: 10rem;
+            filter: drop-shadow(0 0 60px rgba(255, 0, 0, 0.6));
+            animation: shake 0.1s infinite alternate;
+            text-shadow: 0 0 40px red;
+        }
+        @keyframes flash {
+            0% {
+                background: #fff;
+            }
+            100% {
+                background: #000;
+            }
+        }
+        @keyframes shake {
+            0% {
+                transform: translate(-10px, -5px) rotate(-3deg);
+            }
+            100% {
+                transform: translate(10px, 5px) rotate(3deg);
+            }
+        }
+        #jumpscare .sub {
+            position: absolute;
+            bottom: 20%;
+            color: #ff5e7a;
+            font-size: 1.4rem;
+            font-weight: 700;
+            text-shadow: 0 0 30px red;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 24px;
+            border-radius: 40px;
+            backdrop-filter: blur(4px);
+        }
+
+        /* ── Treatment FX ── */
+        #treatment-fx {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+            display: none;
+            background: radial-gradient(circle at center, rgba(0, 255, 100, 0.15), transparent 70%);
+            animation: treatPulse 0.6s ease-out;
+        }
+        @keyframes treatPulse {
+            0% {
+                opacity: 1;
+                transform: scale(0.8);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(1.5);
+            }
+        }
+
+        /* ── Monster floating elements ── */
+        #monster-display {
+            position: fixed;
+            z-index: 150;
+            font-size: 6rem;
+            pointer-events: none;
+            display: none;
+            text-shadow: 0 0 40px red;
+            animation: monsterFloat 1s ease-in-out infinite alternate;
+        }
+        @keyframes monsterFloat {
+            0% {
+                transform: translateY(0px) rotate(-3deg);
+            }
+            100% {
+                transform: translateY(-20px) rotate(3deg);
+            }
+        }
+        #monster-display.shadow {
+            filter: brightness(0) drop-shadow(0 0 40px rgba(100, 100, 255, 0.5));
+            font-size: 8rem;
+        }
+        #monster-display.swarm {
+            font-size: 5rem;
+            animation: swarmFloat 0.3s ease-in-out infinite alternate;
+        }
+        @keyframes swarmFloat {
+            0% {
+                transform: translate(-10px, -5px) scale(0.9);
+            }
+            100% {
+                transform: translate(10px, 5px) scale(1.1);
+            }
+        }
+        #monster-display.mimic {
+            filter: drop-shadow(0 0 40px rgba(255, 0, 0, 0.8));
+            animation: mimicFloat 0.5s ease-in-out infinite alternate;
+        }
+        @keyframes mimicFloat {
+            0% {
+                transform: rotate(-5deg) scale(1);
+            }
+            100% {
+                transform: rotate(5deg) scale(1.1);
+            }
+        }
+
+        #action-float {
+            position: fixed;
+            z-index: 160;
+            display: none;
+            padding: 16px 28px;
+            border: none;
+            border-radius: 60px;
+            font-size: 1.3rem;
+            font-weight: 800;
+            cursor: pointer;
+            touch-action: manipulation;
+            box-shadow: 0 0 40px rgba(255, 255, 255, 0.3), 0 4px 20px rgba(0, 0, 0, 0.5);
+            transition: transform 0.1s;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            animation: floatBtn 0.8s ease-in-out infinite alternate;
+            color: #fff;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+        }
+        @keyframes floatBtn {
+            0% {
+                transform: scale(0.95);
+            }
+            100% {
+                transform: scale(1.05);
+            }
+        }
+        #action-float:active {
+            transform: scale(0.85);
+        }
+        #action-float:disabled {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+        #action-float.light {
+            background: linear-gradient(135deg, #f9ca24, #f0932b);
+        }
+        #action-float.shoo {
+            background: linear-gradient(135deg, #6c5ce7, #341f97);
+        }
+        #action-float.nurse {
+            background: linear-gradient(135deg, #00b894, #00a37a);
+        }
+
+        /* ── INTRO OVERLAY ── */
+        #intro-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(5, 5, 20, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 300;
+            padding: 20px;
+            animation: introFade 0.6s ease;
+        }
+        @keyframes introFade {
+            0% {
+                opacity: 0;
+            }
+            100% {
+                opacity: 1;
+            }
+        }
+        #intro-overlay.hidden {
+            display: none;
+        }
+        #intro-panel {
+            background: rgba(16, 16, 50, 0.95);
+            border-radius: 32px;
+            padding: 30px 28px 28px;
+            max-width: 520px;
+            width: 100%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 40px 80px rgba(0, 0, 0, 0.8);
+            position: relative;
+        }
+        #intro-panel::-webkit-scrollbar {
+            width: 4px;
+        }
+        #intro-panel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+        #intro-panel h1 {
+            text-align: center;
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #ffd866, #f39c12);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 4px;
+        }
+        #intro-panel .subtitle {
+            text-align: center;
+            color: #8890b0;
+            font-size: 0.9rem;
+            margin-bottom: 20px;
+            font-style: italic;
+        }
+        #intro-panel .section {
+            margin-bottom: 14px;
+        }
+        #intro-panel .section-title {
+            font-weight: 700;
+            font-size: 1rem;
+            color: #6dc9ff;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #intro-panel .section-title .badge {
+            font-size: 0.7rem;
+            background: rgba(255, 255, 255, 0.06);
+            padding: 0 10px;
+            border-radius: 20px;
+            color: #8890b0;
+            font-weight: 400;
+        }
+        #intro-panel .section-text {
+            color: #c8d8f0;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            padding-left: 8px;
+        }
+        #intro-panel .section-text .highlight {
+            color: #ffd866;
+            font-weight: 600;
+        }
+        #intro-panel .section-text .danger-text {
+            color: #ff6b7a;
+            font-weight: 600;
+        }
+        #intro-panel .section-text .safe-text {
+            color: #6ddfa0;
+            font-weight: 600;
+        }
+        #intro-panel .section-text .monster-name {
+            font-weight: 700;
+            padding: 1px 8px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.05);
+            display: inline-block;
+        }
+        #intro-panel .monster-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 6px;
+            margin: 6px 0 4px;
+            padding-left: 8px;
+        }
+        #intro-panel .monster-grid .monster-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 6px 4px;
+            text-align: center;
+            font-size: 0.7rem;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+        #intro-panel .monster-grid .monster-item .emoji {
+            font-size: 1.8rem;
+            display: block;
+        }
+        #intro-panel .monster-grid .monster-item .name {
+            color: #b0b8d0;
+            font-weight: 600;
+        }
+        #intro-panel .monster-grid .monster-item .mech {
+            color: #7880a0;
+            font-size: 0.6rem;
+        }
+
+        #intro-panel .start-btn {
+            display: block;
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 60px;
+            background: linear-gradient(135deg, #00b894, #00a37a);
+            color: #fff;
+            font-size: 1.3rem;
+            font-weight: 800;
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: all 0.2s;
+            box-shadow: 0 4px 30px rgba(0, 200, 150, 0.2);
+            margin-top: 6px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        #intro-panel .start-btn:active {
+            transform: scale(0.96);
+        }
+        #intro-panel .start-btn:hover {
+            box-shadow: 0 4px 40px rgba(0, 200, 150, 0.3);
+        }
+
+        .divider {
+            height: 1px;
+            background: rgba(255, 255, 255, 0.04);
+            margin: 10px 0;
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 480px) {
+            #stats {
+                padding: 6px 10px;
+                font-size: 0.7rem;
+            }
+            .stat .icon {
+                font-size: 0.9rem;
+            }
+            .tool-btn {
+                min-width: 50px;
+                font-size: 0.6rem;
+                padding: 6px 2px;
+            }
+            .tool-btn .tool-icon {
+                font-size: 1.1rem;
+            }
+            .action-btn {
+                font-size: 0.85rem;
+                padding: 12px 4px;
+                min-width: 60px;
+            }
+            #inspection-box {
+                font-size: 0.8rem;
+                min-height: 40px;
+                padding: 8px 12px;
+            }
+            #meta {
+                font-size: 0.6rem;
+            }
+            #coffee-shop-row .coffee-btn,
+            #coffee-shop-row .shop-btn {
+                font-size: 0.7rem;
+                padding: 6px 12px;
+            }
+            #jumpscare .scary-face {
+                font-size: 6rem;
+            }
+            #jumpscare .sub {
+                font-size: 1rem;
+                bottom: 15%;
+            }
+            #shop-panel {
+                padding: 20px 16px;
+            }
+            #monster-display {
+                font-size: 4rem;
+            }
+            #action-float {
+                font-size: 1rem;
+                padding: 12px 20px;
+            }
+            .action-btn.medicine {
+                min-width: 60px;
+                font-size: 0.75rem;
+                padding: 8px 8px;
+            }
+            #intro-panel {
+                padding: 20px 16px;
+            }
+            #intro-panel h1 {
+                font-size: 1.5rem;
+            }
+            #intro-panel .section-text {
+                font-size: 0.8rem;
+            }
+            #intro-panel .monster-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            #intro-panel .start-btn {
+                font-size: 1rem;
+                padding: 14px;
+            }
+        }
+        @media (max-width: 360px) {
+            .tool-btn {
+                min-width: 40px;
+                font-size: 0.5rem;
+                padding: 4px 2px;
+            }
+            .tool-btn .tool-icon {
+                font-size: 0.9rem;
+            }
+            .action-btn {
+                font-size: 0.75rem;
+                padding: 10px 2px;
+                min-width: 50px;
+            }
+            #monster-display {
+                font-size: 3rem;
+            }
+            #action-float {
+                font-size: 0.8rem;
+                padding: 10px 16px;
+            }
+            .action-btn.medicine {
+                min-width: 50px;
+                font-size: 0.65rem;
+                padding: 6px 4px;
+            }
+            #intro-panel .monster-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        ::-webkit-scrollbar {
+            width: 0;
+            height: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D container -->
+    <div id="canvas-container"></div>
+
+    <!-- Monster display (floating) -->
+    <div id="monster-display">👹</div>
+
+    <!-- Floating action button (dynamic) -->
+    <button id="action-float">⚡ Action</button>
+
+    <!-- UI Overlay -->
+    <div id="ui">
+        <div id="stats">
+            <div class="stat"><span class="icon">🧠</span> <span id="sanity-label">Sanity</span></div>
+            <div id="sanity-wrap">
+                <div id="sanity-bar" style="width:100%"></div>
+                <span id="sanity-warning">⚠️</span>
+            </div>
+            <div class="stat"><span class="icon">💰</span> <span class="value gold" id="cash-display">0</span></div>
+            <div class="stat"><span class="icon">☕</span> <span class="value cyan" id="coffee-display">3</span></div>
+            <div class="stat"><span class="icon">💀</span> <span class="value death" id="death-display">0</span></div>
+        </div>
+        <div id="meta">
+            <span>Shift <strong id="shift-num">1</strong></span>
+            <span>Patient <strong id="patient-num">1</strong> / <span id="total-patients">8</span></span>
+            <span>✅ <strong id="correct-count">0</strong> ❌ <strong id="wrong-count">0</strong></span>
+        </div>
+
+        <div id="inspection-box">
+            <span class="hint">🔍 Inspect with all 3 tools, then decide</span>
+        </div>
+
+        <div id="controls">
+            <div id="tool-row">
+                <button class="tool-btn" id="tool-visual"><span class="tool-icon">👁️</span> Visual</button>
+                <button class="tool-btn" id="tool-camera"><span class="tool-icon">📷</span> Camera</button>
+                <button class="tool-btn" id="tool-photo"><span class="tool-icon">🖼️</span> Photo</button>
+            </div>
+            <div id="action-row">
+                <button class="action-btn admit" id="admit-btn">✅ Admit</button>
+                <button class="action-btn reject" id="reject-btn">⛔ Reject</button>
+                <button class="action-btn room" id="room-btn" style="display:none;">🚪 Go to Room</button>
+            </div>
+            <div id="medicine-row">
+                <button class="action-btn medicine" data-med="Antibiotic">💊 Antibiotic</button>
+                <button class="action-btn medicine" data-med="Painkiller">💊 Painkiller</button>
+                <button class="action-btn medicine" data-med="Vitamin">💊 Vitamin</button>
+                <button class="action-btn medicine" data-med="Sedative">💊 Sedative</button>
+            </div>
+            <div id="coffee-shop-row">
+                <button class="coffee-btn" id="coffee-btn">☕ Drink (<span id="coffee-count">3</span>)</button>
+                <button class="shop-btn" id="shop-open-btn">🏪 Shop</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shop Modal -->
+    <div id="shop-overlay">
+        <div id="shop-panel">
+            <h2>🏪 Shop</h2>
+            <div id="shop-items">
+                <div class="shop-item" data-item="coffee">
+                    <div class="item-info">
+                        <span class="item-name">☕ Coffee</span>
+                        <span class="item-desc">Restore 20 Sanity</span>
+                    </div>
+                    <span class="item-price">$15</span>
+                    <button class="buy-btn" data-item="coffee">Buy</button>
+                </div>
+                <div class="shop-item" data-item="sanity-potion">
+                    <div class="item-info">
+                        <span class="item-name">🧪 Sanity Potion</span>
+                        <span class="item-desc">Restore 40 Sanity</span>
+                    </div>
+                    <span class="item-price">$35</span>
+                    <button class="buy-btn" data-item="sanity-potion">Buy</button>
+                </div>
+                <div class="shop-item" data-item="shield">
+                    <div class="item-info">
+                        <span class="item-name">🛡️ Shield</span>
+                        <span class="item-desc">Prevent next sanity loss</span>
+                    </div>
+                    <span class="item-price">$50</span>
+                    <button class="buy-btn" data-item="shield">Buy</button>
+                </div>
+            </div>
+            <button id="close-shop">Close</button>
+        </div>
+    </div>
+
+    <!-- Jumpscare -->
+    <div id="jumpscare">
+        <div class="scary-face">👹</div>
+        <div class="sub">💀 SANITY DRAINED</div>
+    </div>
+
+    <!-- Treatment FX -->
+    <div id="treatment-fx"></div>
+
+    <!-- ─── INTRO OVERLAY ─── -->
+    <div id="intro-overlay">
+        <div id="intro-panel">
+            <h1>🏥 Animal Hospital</h1>
+            <div class="subtitle">🌙 The Night Shift – Anomaly Edition</div>
+
+            <div class="section">
+                <div class="section-title">🎯 Your Mission</div>
+                <div class="section-text">
+                    You're a night-shift intern at a veterinary clinic. Your job: <span class="highlight">inspect</span> each patient, <span class="highlight">decide</span> if they're a real animal or a dangerous <span class="danger-text">anomaly</span>, then <span class="highlight">treat</span> the real ones in the treatment room.
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-title">🔍 Step 1: Inspect <span class="badge">at the desk</span></div>
+                <div class="section-text">
+                    Use all <span class="highlight">3 tools</span> to gather clues about each patient:
+                    <br>• <span class="highlight">Visual</span> – Look for physical abnormalities (twitching, red eyes, hollow face)
+                    <br>• <span class="highlight">Camera</span> – Check the CCTV feed for distortions or voids
+                    <br>• <span class="highlight">Photo</span> – Take a snapshot to reveal hidden details
+                    <br><br>⚠️ You <span class="danger-text">must</span> use all 3 tools before you can Admit or Reject!
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-title">⚖️ Step 2: Decide <span class="badge">Admit or Reject</span></div>
+                <div class="section-text">
+                    • <span class="safe-text">✅ Admit</span> – If you believe it's a real animal (it will go to treatment)
+                    <br>• <span class="danger-text">⛔ Reject</span> – If you believe it's an anomaly (banish it)
+                    <br><br>💡 <span class="warning">Wrong decisions cost sanity!</span> Anomalies that get in or real patients rejected will drain your <span class="danger-text">Sanity</span>.
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-title">💊 Step 3: Treat <span class="badge">in the treatment room</span></div>
+                <div class="section-text">
+                    Real patients go to the <span class="highlight">treatment room</span>. The animal will give you a <span class="medicine-hint">hint</span> about what medicine it needs:
+                    <br>• <span class="safe-text">Antibiotic</span> – for infections
+                    <br>• <span class="safe-text">Painkiller</span> – for pain
+                    <br>• <span class="safe-text">Vitamin</span> – for weakness
+                    <br>• <span class="safe-text">Sedative</span> – for agitation
+                    <br><br>⚠️ <span class="danger-text">Wrong medicine = patient dies!</span> If <span class="danger-text">3 animals die</span>, the game is over.
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-title">👹 Monsters in the Room <span class="badge">random encounters</span></div>
+                <div class="section-text">
+                    Sometimes a monster appears in the treatment room! Each has a unique way to defeat it:
+                </div>
+                <div class="monster-grid">
+                    <div class="monster-item">
+                        <span class="emoji">👤</span>
+                        <span class="name">Shadow Stalker</span>
+                        <span class="mech">🔦 Tap "Shine Light" (2s)</span>
+                    </div>
+                    <div class="monster-item">
+                        <span class="emoji">👀</span>
+                        <span class="name">Swarm of Eyes</span>
+                        <span class="mech">🙌 Tap "Shoo!" 3× (2.5s)</span>
+                    </div>
+                    <div class="monster-item">
+                        <span class="emoji">🎭</span>
+                        <span class="name">The Mimic</span>
+                        <span class="mech">📞 Tap "Call Nurse" (3s)</span>
+                    </div>
+                </div>
+                <div class="section-text" style="font-size:0.8rem;color:#8890b0;padding-left:8px;margin-top:2px;">
+                    💡 The floating button appears at a <span class="highlight">random position</span> on screen – find it quickly!
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-title">🧠 Sanity & Resources</div>
+                <div class="section-text">
+                    • <span class="danger-text">Sanity</span> – Starts at 100. Lost on wrong decisions, monster attacks, and deaths. <span class="danger-text">0 = Game Over!</span>
+                    <br>• <span class="highlight">💰 Cash</span> – Earned by correct admissions and treatments. Spend in the <span class="highlight">Shop</span>.
+                    <br>• <span class="highlight">☕ Coffee</span> – Restores 20–30 Sanity. Buy more in the shop.
+                    <br>• <span class="highlight">🛡️ Shield</span> – Blocks one sanity loss. Buy in the shop.
+                </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="section">
+                <div class="section-text" style="text-align:center;color:#7880a0;font-size:0.8rem;font-style:italic;">
+                    Each shift has 6–9 patients. Survive them all to advance and earn bonuses!
+                </div>
+            </div>
+
+            <button class="start-btn" id="start-game-btn">🚀 Start Your Shift</button>
+        </div>
+    </div>
+
+    <!-- ─── Three.js ─── -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.152.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.152.0/examples/jsm/"
+            }
+        }
+    </script>
+
+    <script type="module">
+        // ─── Imports ───
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // ─── Sound Manager ───
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                try {
+                    this.ctx = new(window.AudioContext || window.webkitAudioContext)();
+                } catch (e) { this.enabled = false; }
+            }
+            resume() {
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            playTone(freq, duration = 0.15, type = 'sine', volume = 0.3) {
+                if (!this.enabled || !this.ctx) return;
+                this.resume();
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.value = freq;
+                gain.gain.value = volume;
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            }
+            playChime(freqs, duration = 0.2) {
+                freqs.forEach((f, i) => setTimeout(() => this.playTone(f, duration, 'sine', 0.2), i * 80));
+            }
+            playBuzz(freq = 150, duration = 0.3) { this.playTone(freq, duration, 'sawtooth', 0.25); }
+            playJumpscare() {
+                if (!this.enabled || !this.ctx) return;
+                this.resume();
+                for (let i = 0; i < 10; i++) {
+                    const freq = 100 + Math.random() * 800;
+                    const dur = 0.05 + Math.random() * 0.1;
+                    setTimeout(() => this.playTone(freq, dur, 'square', 0.15), i * 60);
+                }
+                this.playTone(60, 1.0, 'sawtooth', 0.2);
+                setTimeout(() => this.playTone(1200, 0.5, 'square', 0.1), 100);
+            }
+            playHeal() { this.playChime([523, 659, 784], 0.3); }
+            playCorrect() { this.playChime([523, 659], 0.15); }
+            playWrong() { this.playBuzz(200, 0.4); }
+            playInspect() { this.playTone(800, 0.05, 'sine', 0.1); }
+            playCoffee() { this.playTone(300, 0.1, 'sine', 0.15); }
+            playShop() { this.playChime([440, 554, 659], 0.15); }
+            playLowSanity() { this.playTone(600, 0.1, 'square', 0.1); }
+            playMonster(type) {
+                if (type === 'shadow') {
+                    this.playTone(100, 0.8, 'sawtooth', 0.2);
+                    this.playTone(80, 0.6, 'square', 0.15);
+                } else if (type === 'swarm') {
+                    for (let i = 0; i < 5; i++) {
+                        setTimeout(() => this.playTone(400 + Math.random() * 600, 0.05, 'sine', 0.1), i * 50);
+                    }
+                } else if (type === 'mimic') {
+                    this.playTone(300, 0.3, 'square', 0.2);
+                    this.playTone(200, 0.2, 'sawtooth', 0.15);
+                } else {
+                    this.playTone(250, 0.5, 'sawtooth', 0.3);
+                    this.playTone(180, 0.6, 'square', 0.2);
+                }
+            }
+            playDeath() { this.playTone(200, 0.6, 'sawtooth', 0.3);
+                this.playTone(150, 0.8, 'square', 0.2); }
+            playTap() { this.playTone(600, 0.05, 'sine', 0.15); }
+            playIntro() { this.playChime([523, 659, 784, 1047], 0.15); }
+        }
+
+        // ─── DOM refs ───
+        const $ = id => document.getElementById(id);
+        const els = {
+            sanityBar: $('sanity-bar'),
+            sanityWarning: $('sanity-warning'),
+            cashDisplay: $('cash-display'),
+            coffeeDisplay: $('coffee-display'),
+            coffeeCount: $('coffee-count'),
+            deathDisplay: $('death-display'),
+            shiftNum: $('shift-num'),
+            patientNum: $('patient-num'),
+            totalPatients: $('total-patients'),
+            correctCount: $('correct-count'),
+            wrongCount: $('wrong-count'),
+            inspectionBox: $('inspection-box'),
+            toolVisual: $('tool-visual'),
+            toolCamera: $('tool-camera'),
+            toolPhoto: $('tool-photo'),
+            admitBtn: $('admit-btn'),
+            rejectBtn: $('reject-btn'),
+            roomBtn: $('room-btn'),
+            medicineRow: $('medicine-row'),
+            medicineBtns: document.querySelectorAll('.medicine'),
+            coffeeBtn: $('coffee-btn'),
+            shopOpenBtn: $('shop-open-btn'),
+            closeShopBtn: $('close-shop'),
+            shopOverlay: $('shop-overlay'),
+            jumpscare: $('jumpscare'),
+            treatmentFx: $('treatment-fx'),
+            container: $('canvas-container'),
+            monsterDisplay: $('monster-display'),
+            actionFloat: $('action-float'),
+            introOverlay: $('intro-overlay'),
+            startBtn: $('start-game-btn'),
+        };
+
+        // ─── Sound instance ───
+        const sound = new SoundManager();
+
+        // ─── Game state ───
+        const state = {
+            sanity: 100,
+            cash: 0,
+            coffee: 3,
+            shift: 1,
+            patientIndex: 0,
+            totalPatients: 8,
+            correct: 0,
+            wrong: 0,
+            deaths: 0,
+            maxDeaths: 3,
+            patients: [],
+            currentPatient: null,
+            isGameOver: false,
+            isProcessing: false,
+            inspectedTools: new Set(),
+            shieldActive: false,
+            lowSanityBeep: false,
+            location: 'desk',
+            admittedPatient: null,
+            monsterActive: false,
+            monsterTimer: null,
+            monsterType: null,
+            swarmTaps: 0,
+            swarmMaxTaps: 3,
+            swarmTimer: null,
+            mimicCalled: false,
+            mimicRevealed: false,
+            fakeHint: null,
+            realHint: null,
+            shadowTimer: null,
+            gameStarted: false,
+        };
+
+        // ─── Medicine & Conditions ───
+        const CONDITIONS = ['infection', 'pain', 'weakness', 'agitation'];
+        const MED_MAP = {
+            'infection': 'Antibiotic',
+            'pain': 'Painkiller',
+            'weakness': 'Vitamin',
+            'agitation': 'Sedative'
+        };
+        const CONDITION_HINTS = {
+            'infection': '"I feel feverish and weak... I need something to fight the infection."',
+            'pain': '"Ouch, everything hurts... I need relief from the pain."',
+            'weakness': '"I\'m so tired and pale... I need a boost of energy."',
+            'agitation': '"I can\'t stay calm, I\'m so restless... I need to relax."'
+        };
+
+        // ─── Monster definitions ───
+        const MONSTERS = {
+            shadow: {
+                id: 'shadow',
+                emoji: '👤',
+                displayClass: 'shadow',
+                buttonText: '🔦 Shine Light',
+                buttonClass: 'light',
+                timeLimit: 2.0,
+                penalty: 40,
+                description: 'Shadow Stalker',
+                action: 'shine'
+            },
+            swarm: {
+                id: 'swarm',
+                emoji: '👀',
+                displayClass: 'swarm',
+                buttonText: '🙌 Shoo!',
+                buttonClass: 'shoo',
+                timeLimit: 2.5,
+                penalty: 15,
+                description: 'Swarm of Eyes',
+                action: 'shoo',
+                tapsNeeded: 3
+            },
+            mimic: {
+                id: 'mimic',
+                emoji: '🎭',
+                displayClass: 'mimic',
+                buttonText: '📞 Call Nurse',
+                buttonClass: 'nurse',
+                timeLimit: 3.0,
+                penalty: 0,
+                description: 'The Mimic',
+                action: 'nurse'
+            }
+        };
+
+        // ─── Patient generation ───
+        const SPECIES = [
+            { emoji: '🐱', name: 'Cat' },
+            { emoji: '🐶', name: 'Dog' },
+            { emoji: '🐰', name: 'Rabbit' },
+            { emoji: '🐹', name: 'Hamster' },
+            { emoji: '🐮', name: 'Cow' },
+            { emoji: '🐷', name: 'Pig' },
+            { emoji: '🐵', name: 'Monkey' },
+            { emoji: '🐔', name: 'Chicken' },
+            { emoji: '🦊', name: 'Fox' },
+            { emoji: '🐻', name: 'Bear' },
+        ];
+        const NORMAL_NAMES = ['Whiskers', 'Buddy', 'Fluffy', 'Nibbles', 'Moo', 'Porky', 'Milo', 'Clucky', 'Rusty', 'Teddy',
+            'Luna', 'Charlie', 'Bella', 'Max', 'Lucy', 'Bailey', 'Molly', 'Coco', 'Rocky', 'Daisy'
+        ];
+        const ANOMALY_NAMES = ['Shadow', 'Void', 'Twitch', 'Null', 'Glimmer', 'Shade', 'Echo', 'Fracture', 'Glitch',
+            'Hollow', 'Rust', 'Phantom', 'Wraith', 'Specter', 'Cinder', 'Ash', 'Raven', 'Omen', 'Dusk', 'Nyx'
+        ];
+
+        function getVisualDesc(type) {
+            const map = {
+                'twitch': '⚠️ The animal twitches erratically',
+                'red-eyes': '⚠️ Glowing red eyes stare at you',
+                'hollow': '⚠️ Hollow, sunken face',
+                'shake': '⚠️ Shaking violently',
+                'glitch': '⚠️ Its form glitches and distorts',
+            };
+            return map[type] || '⚠️ Something looks off';
+        }
+
+        function getCameraDesc(type) {
+            const map = {
+                'distorted': '📹 Limbs are distorted on camera',
+                'hollow-eyes': '📹 Hollow eyes on the monitor',
+                'blacked-out': '📹 A black void where the animal should be',
+                'extra-limb': '📹 An extra limb is visible',
+                'wrong-color': '📹 The colors are all wrong',
+            };
+            return map[type] || '📹 Strange camera view';
+        }
+
+        function getPhotoDesc(type) {
+            const map = {
+                'distorted-face': '🖼️ The face is distorted in the photo',
+                'empty-sockets': '🖼️ Empty eye sockets in the picture',
+                'shadow-figure': '🖼️ A shadow figure looms behind',
+                'wrong-animal': '🖼️ The photo shows a different animal',
+                'glowing-eyes': '🖼️ The eyes glow brightly',
+            };
+            return map[type] || '🖼️ Unsettling photo';
+        }
+
+        function generatePatient(index) {
+            const isAnomaly = Math.random() < 0.35;
+            const species = SPECIES[Math.floor(Math.random() * SPECIES.length)];
+            const namePool = isAnomaly ? ANOMALY_NAMES : NORMAL_NAMES;
+            const name = namePool[Math.floor(Math.random() * namePool.length)];
+
+            const visualEffects = [];
+            const cameraEffects = [];
+            const photoEffects = [];
+            const traits = { visual: [], camera: [], photo: [] };
+
+            if (isAnomaly) {
+                const vTypes = ['twitch', 'red-eyes', 'hollow', 'shake', 'glitch'];
+                const vType = vTypes[Math.floor(Math.random() * vTypes.length)];
+                visualEffects.push(vType);
+                traits.visual.push(getVisualDesc(vType));
+                const cTypes = ['distorted', 'hollow-eyes', 'blacked-out', 'extra-limb', 'wrong-color'];
+                const cType = cTypes[Math.floor(Math.random() * cTypes.length)];
+                cameraEffects.push(cType);
+                traits.camera.push(getCameraDesc(cType));
+                const pTypes = ['distorted-face', 'empty-sockets', 'shadow-figure', 'wrong-animal', 'glowing-eyes'];
+                const pType = pTypes[Math.floor(Math.random() * pTypes.length)];
+                photoEffects.push(pType);
+                traits.photo.push(getPhotoDesc(pType));
+            } else {
+                traits.visual.push('A healthy, normal-looking animal.');
+                traits.camera.push('Appears completely normal on camera.');
+                traits.photo.push('A regular photo of a healthy pet.');
+            }
+
+            let condition = null,
+                correctMed = null,
+                hint = null;
+            if (!isAnomaly) {
+                condition = CONDITIONS[Math.floor(Math.random() * CONDITIONS.length)];
+                correctMed = MED_MAP[condition];
+                hint = CONDITION_HINTS[condition];
+            }
+
+            return {
+                id: index,
+                name,
+                species: species.name,
+                emoji: species.emoji,
+                isAnomaly,
+                traits,
+                visualEffects,
+                cameraEffects,
+                photoEffects,
+                inspected: { visual: false, camera: false, photo: false },
+                treated: false,
+                condition,
+                correctMed,
+                hint,
+            };
+        }
+
+        // ─── Three.js Setup ───
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0a1a);
+        scene.fog = new THREE.Fog(0x0a0a1a, 8, 20);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
+        camera.position.set(0, 1.6, 4.5);
+        camera.lookAt(0, 1.2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.2;
+        els.container.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 1.2, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.minDistance = 2.5;
+        controls.maxDistance = 8;
+        controls.maxPolarAngle = Math.PI / 2.1;
+        controls.minPolarAngle = 0.1;
+        controls.enablePan = false;
+        controls.update();
+
+        // ─── Lighting & Scene Objects ───
+        const ambientLight = new THREE.AmbientLight(0x404060, 0.6);
+        scene.add(ambientLight);
+        const mainLight = new THREE.DirectionalLight(0xffeedd, 1.2);
+        mainLight.position.set(3, 5, 4);
+        mainLight.castShadow = true;
+        mainLight.shadow.mapSize.width = 1024;
+        mainLight.shadow.mapSize.height = 1024;
+        const d = 6;
+        mainLight.shadow.camera.left = -d;
+        mainLight.shadow.camera.right = d;
+        mainLight.shadow.camera.top = d;
+        mainLight.shadow.camera.bottom = -d;
+        mainLight.shadow.camera.near = 1;
+        mainLight.shadow.camera.far = 10;
+        scene.add(mainLight);
+        const fillLight = new THREE.DirectionalLight(0x6688ff, 0.4);
+        fillLight.position.set(-3, 2, 2);
+        scene.add(fillLight);
+        const backLight = new THREE.PointLight(0x4466ff, 0.3, 10);
+        backLight.position.set(0, 1, -2);
+        scene.add(backLight);
+
+        // Room (colorful)
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x2a2a4a, roughness: 0.9, metalness: 0.1 });
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -0.01;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const wallColors = [0xff6b6b, 0x4ecdc4, 0x45b7d1, 0xf9ca24, 0x6c5ce7];
+        const wallMat1 = new THREE.MeshStandardMaterial({ color: wallColors[0], roughness: 0.6, emissive: wallColors[0],
+            emissiveIntensity: 0.05 });
+        const wallMat2 = new THREE.MeshStandardMaterial({ color: wallColors[1], roughness: 0.6, emissive: wallColors[1],
+            emissiveIntensity: 0.05 });
+        const wallMat3 = new THREE.MeshStandardMaterial({ color: wallColors[2], roughness: 0.6, emissive: wallColors[2],
+            emissiveIntensity: 0.05 });
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(8, 4), wallMat1);
+        backWall.position.set(0, 2, -3);
+        scene.add(backWall);
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), wallMat2);
+        leftWall.position.set(-4, 2, 0);
+        leftWall.rotation.y = Math.PI / 2;
+        scene.add(leftWall);
+        const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), wallMat3);
+        rightWall.position.set(4, 2, 0);
+        rightWall.rotation.y = -Math.PI / 2;
+        scene.add(rightWall);
+        const ceilMat = new THREE.MeshStandardMaterial({ color: 0x0d0d20, roughness: 0.9 });
+        const ceil = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), ceilMat);
+        ceil.rotation.x = Math.PI / 2;
+        ceil.position.y = 4;
+        scene.add(ceil);
+
+        // Desk
+        const deskMat = new THREE.MeshStandardMaterial({ color: 0x3a3a5a, roughness: 0.6, metalness: 0.2 });
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.1, 0.8), deskMat);
+        deskTop.position.set(0, 0.8, 0.2);
+        deskTop.castShadow = true;
+        deskTop.receiveShadow = true;
+        scene.add(deskTop);
+        const legMat = new THREE.MeshStandardMaterial({ color: 0x2a2a4a, roughness: 0.5, metalness: 0.3 });
+        for (let x of [-0.7, 0.7]) {
+            for (let z of [-0.3, 0.3]) {
+                const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), legMat);
+                leg.position.set(x, 0.4, 0.2 + z);
+                scene.add(leg);
+            }
+        }
+        const monitorMat = new THREE.MeshStandardMaterial({ color: 0x111122, emissive: 0x224466, emissiveIntensity: 0.1 });
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.05), monitorMat);
+        screen.position.set(0.7, 1.1, 0.5);
+        scene.add(screen);
+
+        // Treatment bed
+        const bedMat = new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.5, emissive: 0xff6b6b,
+            emissiveIntensity: 0.05 });
+        const bed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.1, 0.4), bedMat);
+        bed.position.set(0, 0.5, 0.2);
+        bed.castShadow = true;
+        bed.receiveShadow = true;
+        scene.add(bed);
+        const pillowMat = new THREE.MeshStandardMaterial({ color: 0xf9ca24, roughness: 0.4 });
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), pillowMat);
+        pillow.position.set(0.25, 0.55, 0.25);
+        scene.add(pillow);
+        const pillow2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.1), pillowMat);
+        pillow2.position.set(-0.25, 0.55, 0.25);
+        scene.add(pillow2);
+
+        // Decorative cubes
+        const decorMat = new THREE.MeshStandardMaterial({ color: 0x4ecdc4, emissive: 0x4ecdc4, emissiveIntensity: 0.1 });
+        const cube = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), decorMat);
+        cube.position.set(0.5, 0.8, -0.5);
+        scene.add(cube);
+        const decorMat2 = new THREE.MeshStandardMaterial({ color: 0xf9ca24, emissive: 0xf9ca24, emissiveIntensity: 0.1 });
+        const cube2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), decorMat2);
+        cube2.position.set(-0.5, 0.9, -0.5);
+        scene.add(cube2);
+        const decorMat3 = new THREE.MeshStandardMaterial({ color: 0x6c5ce7, emissive: 0x6c5ce7, emissiveIntensity: 0.1 });
+        const cube3 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), decorMat3);
+        cube3.position.set(0, 0.7, -0.8);
+        scene.add(cube3);
+
+        // Patient sprite
+        let patientSprite = null;
+        const spriteGroup = new THREE.Group();
+        spriteGroup.position.set(0, 1.1, 0.1);
+        scene.add(spriteGroup);
+
+        function createSpriteFromEmoji(emoji, name) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.beginPath();
+            ctx.arc(128, 128, 100, 0, Math.PI * 2);
+            ctx.fillStyle = '#1a1a3a';
+            ctx.shadowColor = 'rgba(255,255,255,0.1)';
+            ctx.shadowBlur = 20;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.font = '80px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fff';
+            ctx.fillText(emoji, 128, 120);
+            ctx.font = 'bold 26px sans-serif';
+            ctx.fillStyle = '#c0d0f0';
+            ctx.fillText(name, 128, 200);
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.needsUpdate = true;
+            const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false });
+            const sprite = new THREE.Sprite(material);
+            sprite.scale.set(0.8, 0.8, 1);
+            return sprite;
+        }
+
+        function updatePatientSprite(patient) {
+            if (patientSprite) {
+                spriteGroup.remove(patientSprite);
+                patientSprite.material.map.dispose();
+                patientSprite.material.dispose();
+            }
+            const sprite = createSpriteFromEmoji(patient.emoji, patient.name);
+            patientSprite = sprite;
+            spriteGroup.add(sprite);
+        }
+
+        // ─── Camera positions ───
+        const deskCamPos = new THREE.Vector3(0, 1.6, 4.5);
+        const roomCamPos = new THREE.Vector3(0.5, 1.6, 2.5);
+        let targetCamPos = deskCamPos.clone();
+        let currentCamPos = deskCamPos.clone();
+
+        // ─── UI Update ───
+        function updateUI() {
+            const pct = Math.max(0, state.sanity);
+            els.sanityBar.style.width = pct + '%';
+            if (pct > 60) {
+                els.sanityBar.style.background = 'linear-gradient(90deg, #00d4aa, #6dc9ff)';
+                els.sanityWarning.style.display = 'none';
+            } else if (pct > 30) {
+                els.sanityBar.style.background = 'linear-gradient(90deg, #ffb347, #ff8a5c)';
+                els.sanityWarning.style.display = 'none';
+            } else {
+                els.sanityBar.style.background = 'linear-gradient(90deg, #ff3b6f, #e8435e)';
+                els.sanityWarning.style.display = 'block';
+                if (!state.lowSanityBeep && !state.isGameOver && state.gameStarted) {
+                    state.lowSanityBeep = true;
+                    sound.playLowSanity();
+                    setTimeout(() => { state.lowSanityBeep = false; }, 2000);
+                }
+            }
+            els.cashDisplay.textContent = state.cash;
+            els.coffeeDisplay.textContent = state.coffee;
+            els.coffeeCount.textContent = state.coffee;
+            els.deathDisplay.textContent = state.deaths;
+            els.shiftNum.textContent = state.shift;
+            els.patientNum.textContent = state.patientIndex + 1;
+            els.totalPatients.textContent = state.totalPatients;
+            els.correctCount.textContent = state.correct;
+            els.wrongCount.textContent = state.wrong;
+
+            const canAct = !state.isGameOver && !state.isProcessing && state.currentPatient !== null && state.location ===
+                'desk' && state.gameStarted;
+            const toolsEnabled = canAct && !state.isGameOver && state.location === 'desk' && state.gameStarted;
+            els.toolVisual.disabled = !toolsEnabled;
+            els.toolCamera.disabled = !toolsEnabled;
+            els.toolPhoto.disabled = !toolsEnabled;
+
+            const allInspected = state.currentPatient && Object.values(state.currentPatient.inspected).every(v => v === true);
+            els.admitBtn.disabled = !(canAct && allInspected && state.currentPatient && state.location === 'desk');
+            els.rejectBtn.disabled = !(canAct && allInspected && state.currentPatient && state.location === 'desk');
+
+            if (state.admittedPatient && state.location === 'desk' && !state.isGameOver && state.gameStarted) {
+                els.roomBtn.style.display = 'flex';
+                els.roomBtn.disabled = false;
+            } else {
+                els.roomBtn.style.display = 'none';
+                els.roomBtn.disabled = true;
+            }
+
+            // Medicine row
+            if (state.location === 'room' && state.admittedPatient && !state.monsterActive && !state.isGameOver && !state
+                .admittedPatient.treated && state.gameStarted) {
+                els.medicineRow.classList.add('show');
+                if (state.monsterType === 'mimic' && !state.mimicRevealed) {
+                    els.medicineBtns.forEach(btn => btn.disabled = true);
+                } else {
+                    els.medicineBtns.forEach(btn => btn.disabled = false);
+                }
+            } else {
+                els.medicineRow.classList.remove('show');
+                els.medicineBtns.forEach(btn => btn.disabled = true);
+            }
+
+            // Monster floating
+            if (!state.monsterActive || state.isGameOver || !state.gameStarted) {
+                els.monsterDisplay.style.display = 'none';
+                els.actionFloat.style.display = 'none';
+            }
+
+            els.coffeeBtn.disabled = state.coffee <= 0 || state.isGameOver || state.isProcessing || !state.gameStarted;
+
+            if (state.isGameOver) {
+                els.admitBtn.disabled = true;
+                els.rejectBtn.disabled = true;
+                els.toolVisual.disabled = true;
+                els.toolCamera.disabled = true;
+                els.toolPhoto.disabled = true;
+                els.roomBtn.style.display = 'none';
+                els.medicineRow.classList.remove('show');
+                els.medicineBtns.forEach(btn => btn.disabled = true);
+                els.monsterDisplay.style.display = 'none';
+                els.actionFloat.style.display = 'none';
+            }
+        }
+
+        function setInspectionText(html, cls = '') {
+            els.inspectionBox.innerHTML = html;
+            els.inspectionBox.className = cls;
+        }
+
+        function showPatient(patient) {
+            updatePatientSprite(patient);
+            const inspectedCount = Object.values(patient.inspected).filter(Boolean).length;
+            if (inspectedCount === 0) {
+                setInspectionText('<span class="hint">🔍 Use all 3 tools to inspect the patient</span>');
+            } else if (inspectedCount < 3) {
+                setInspectionText(`🔍 ${inspectedCount}/3 tools used — keep inspecting`);
+            } else {
+                setInspectionText('🔍 Fully inspected — now decide: Admit or Reject?');
+            }
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            updateUI();
+        }
+
+        // ─── Inspect ───
+        function inspectPatient(tool) {
+            if (state.isGameOver || state.isProcessing || !state.currentPatient || state.location !== 'desk' || !state
+                .gameStarted) return;
+            sound.playInspect();
+            const patient = state.currentPatient;
+            const key = tool === 'visual' ? 'visual' : tool === 'camera' ? 'camera' : 'photo';
+            patient.inspected[key] = true;
+
+            const text = (patient.traits[key] || []).join(' ');
+            setInspectionText(`<span class="warning">${text}</span>`, 'reveal');
+
+            document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+            const btn = document.querySelector(`#tool-${tool}`);
+            if (btn) btn.classList.add('active');
+
+            const inspectedCount = Object.values(patient.inspected).filter(Boolean).length;
+            if (inspectedCount === 3) {
+                setInspectionText('🔍 Fully inspected — Admit or Reject?');
+            }
+            updateUI();
+        }
+
+        // ─── Decision ───
+        function makeDecision(decision) {
+            if (state.isGameOver || state.isProcessing || !state.currentPatient || state.location !== 'desk' || !state
+                .gameStarted) return;
+            const patient = state.currentPatient;
+            if (!Object.values(patient.inspected).every(v => v === true)) {
+                setInspectionText('⚠️ You must use all 3 tools before deciding!', 'danger');
+                sound.playWrong();
+                return;
+            }
+            state.isProcessing = true;
+            updateUI();
+
+            const isCorrect = (decision === 'admit') ? !patient.isAnomaly : patient.isAnomaly;
+            let penalty = 0;
+
+            if (isCorrect) {
+                state.correct++;
+                if (!patient.isAnomaly) {
+                    state.admittedPatient = patient;
+                    setInspectionText(`✅ ${patient.name} admitted! Take to treatment room.`, 'safe');
+                    sound.playCorrect();
+                } else {
+                    setInspectionText(`⛔ Anomaly rejected! Good job.`, 'safe');
+                    sound.playCorrect();
+                    setTimeout(() => {
+                        state.isProcessing = false;
+                        nextPatient();
+                    }, 1200);
+                }
+            } else {
+                state.wrong++;
+                penalty = 15 + Math.floor(Math.random() * 10);
+                if (state.shieldActive) {
+                    penalty = 0;
+                    state.shieldActive = false;
+                    setInspectionText('🛡️ Shield absorbed the sanity loss!', 'safe');
+                    sound.playCorrect();
+                } else {
+                    state.sanity = Math.max(0, state.sanity - penalty);
+                    sound.playWrong();
+                    triggerMiniJumpscare();
+                }
+                if (patient.isAnomaly) {
+                    setInspectionText(`💀 Admitted an anomaly! -${penalty} sanity`, 'danger');
+                } else {
+                    setInspectionText(`😢 Rejected a real patient! -${penalty} sanity`, 'danger');
+                }
+                setTimeout(() => {
+                    state.isProcessing = false;
+                    nextPatient();
+                }, 1200);
+            }
+
+            updateUI();
+
+            if (state.sanity <= 0) {
+                state.sanity = 0;
+                state.isGameOver = true;
+                updateUI();
+                triggerGameOverJumpscare();
+                state.isProcessing = false;
+                return;
+            }
+
+            if (isCorrect && !patient.isAnomaly) {
+                state.isProcessing = false;
+                updateUI();
+            }
+        }
+
+        // ─── Room & Monster ───
+        function goToRoom() {
+            if (state.isGameOver || state.isProcessing || !state.admittedPatient || !state.gameStarted) return;
+            state.location = 'room';
+            targetCamPos.copy(roomCamPos);
+            spriteGroup.position.set(0, 0.9, 0.1);
+            const patient = state.admittedPatient;
+            const hintText = patient.hint || 'I need medicine...';
+            setInspectionText(`🏥 ${patient.name} says: <span class="medicine-hint">${hintText}</span>`, 'safe');
+            els.medicineRow.classList.add('show');
+
+            // Monster check - pick one of the three new monsters
+            const monsterKeys = ['shadow', 'swarm', 'mimic'];
+            const chosen = monsterKeys[Math.floor(Math.random() * monsterKeys.length)];
+
+            // 40% chance of monster
+            if (Math.random() < 0.40) {
+                triggerMonster(chosen);
+            } else {
+                els.medicineBtns.forEach(btn => btn.disabled = false);
+            }
+            updateUI();
+        }
+
+        function triggerMonster(type) {
+            state.monsterActive = true;
+            state.monsterType = type;
+            const monster = MONSTERS[type];
+            sound.playMonster(type);
+
+            const mX = 10 + Math.random() * 70;
+            const mY = 10 + Math.random() * 70;
+            els.monsterDisplay.textContent = monster.emoji;
+            els.monsterDisplay.className = monster.displayClass;
+            els.monsterDisplay.style.left = mX + '%';
+            els.monsterDisplay.style.top = mY + '%';
+            els.monsterDisplay.style.display = 'block';
+
+            let cX, cY;
+            do {
+                cX = 10 + Math.random() * 70;
+                cY = 10 + Math.random() * 70;
+            } while (Math.abs(cX - mX) < 20 && Math.abs(cY - mY) < 20);
+            els.actionFloat.textContent = monster.buttonText;
+            els.actionFloat.className = monster.buttonClass;
+            els.actionFloat.style.left = cX + '%';
+            els.actionFloat.style.top = cY + '%';
+            els.actionFloat.style.display = 'block';
+            els.actionFloat.disabled = false;
+
+            els.medicineBtns.forEach(btn => btn.disabled = true);
+
+            if (type === 'shadow') {
+                setInspectionText(`👤 Shadow Stalker appears! Tap "Shine Light" to banish it! (${monster.timeLimit}s)`,
+                    'danger');
+                state.shadowTimer = setTimeout(() => {
+                    if (state.monsterActive && !state.isGameOver) {
+                        monsterFail(type);
+                    }
+                }, monster.timeLimit * 1000);
+            } else if (type === 'swarm') {
+                state.swarmTaps = 0;
+                setInspectionText(
+                    `👀 Swarm of Eyes! Tap "Shoo!" 3 times quickly! (${monster.timeLimit}s) <span class="tap-counter">0/${monster.tapsNeeded}</span>`,
+                    'danger');
+                state.swarmTimer = setTimeout(() => {
+                    if (state.monsterActive && !state.isGameOver) {
+                        monsterFail(type);
+                    }
+                }, monster.timeLimit * 1000);
+            } else if (type === 'mimic') {
+                const patient = state.admittedPatient;
+                if (patient && patient.hint) {
+                    const fakeCondition = CONDITIONS.filter(c => c !== patient.condition)[Math.floor(Math.random() *
+                        (CONDITIONS.length - 1))];
+                    state.fakeHint = CONDITION_HINTS[fakeCondition];
+                    state.realHint = patient.hint;
+                    state.mimicCalled = false;
+                    state.mimicRevealed = false;
+                    setInspectionText(
+                        `🎭 Mimic appeared! It's pretending to be ${patient.name}.<br>It says: <span class="fake-hint">${state.fakeHint}</span><br>Tap "Call Nurse" to reveal the real hint! (${monster.timeLimit}s)`,
+                        'danger');
+                    els.medicineBtns.forEach(btn => btn.disabled = true);
+                    state.monsterTimer = setTimeout(() => {
+                        if (state.monsterActive && !state.isGameOver) {
+                            state.mimicRevealed = false;
+                            setInspectionText(
+                                `⏰ Too late! The Mimic has fooled you. You must guess from the fake hint!<br>Fake hint: <span class="fake-hint">${state.fakeHint}</span>`,
+                                'danger');
+                            els.medicineBtns.forEach(btn => btn.disabled = false);
+                            state.monsterActive = false;
+                            els.monsterDisplay.style.display = 'none';
+                            els.actionFloat.style.display = 'none';
+                            updateUI();
+                        }
+                        state.monsterTimer = null;
+                    }, monster.timeLimit * 1000);
+                } else {
+                    setInspectionText(`🎭 A Mimic appears! But it has no hint... strange.`, 'danger');
+                    setTimeout(() => {
+                        state.monsterActive = false;
+                        els.monsterDisplay.style.display = 'none';
+                        els.actionFloat.style.display = 'none';
+                        els.medicineBtns.forEach(btn => btn.disabled = false);
+                        updateUI();
+                    }, 1000);
+                }
+            }
+
+            updateUI();
+        }
+
+        function monsterFail(type) {
+            if (!state.monsterActive || state.isGameOver) return;
+            const monster = MONSTERS[type];
+            let penalty = monster.penalty;
+            let msg = '';
+
+            if (type === 'shadow') {
+                msg = `👤 Shadow Stalker engulfed the room! -${penalty} sanity`;
+            } else if (type === 'swarm') {
+                msg = `👀 The Swarm blinded you! -${penalty} sanity, hint hidden for 5s!`;
+                const patient = state.admittedPatient;
+                if (patient) {
+                    setInspectionText(`👀 The Swarm is everywhere! Can't see the hint... (5s)`, 'danger');
+                    const originalHint = patient.hint;
+                    setTimeout(() => {
+                        if (state.admittedPatient && !state.isGameOver) {
+                            setInspectionText(
+                                `🏥 ${state.admittedPatient.name} says: <span class="medicine-hint">${originalHint}</span>`,
+                                'safe');
+                        }
+                    }, 5000);
+                }
+            } else if (type === 'mimic') {
+                return;
+            }
+
+            if (state.shieldActive) {
+                penalty = 0;
+                state.shieldActive = false;
+                setInspectionText('🛡️ Shield absorbed the attack!', 'safe');
+                sound.playCorrect();
+            } else {
+                state.sanity = Math.max(0, state.sanity - penalty);
+                sound.playWrong();
+                triggerMiniJumpscare();
+                if (!msg) msg = `Monster attacked! -${penalty} sanity`;
+                setInspectionText(msg, 'danger');
+            }
+
+            state.monsterActive = false;
+            els.monsterDisplay.style.display = 'none';
+            els.actionFloat.style.display = 'none';
+            els.medicineBtns.forEach(btn => btn.disabled = false);
+
+            updateUI();
+
+            if (state.sanity <= 0) {
+                state.isGameOver = true;
+                updateUI();
+                triggerGameOverJumpscare();
+            }
+        }
+
+        // ─── Floating action button ───
+        els.actionFloat.addEventListener('click', () => {
+            if (!state.monsterActive || state.isGameOver || !state.gameStarted) return;
+            const type = state.monsterType;
+
+            if (type === 'shadow') {
+                if (state.shadowTimer) {
+                    clearTimeout(state.shadowTimer);
+                    state.shadowTimer = null;
+                }
+                state.monsterActive = false;
+                els.monsterDisplay.style.display = 'none';
+                els.actionFloat.style.display = 'none';
+                setInspectionText('🔦 You shined the light! Shadow Stalker banished!', 'safe');
+                sound.playCorrect();
+                els.medicineBtns.forEach(btn => btn.disabled = false);
+                updateUI();
+            } else if (type === 'swarm') {
+                sound.playTap();
+                state.swarmTaps++;
+                const needed = MONSTERS.swarm.tapsNeeded;
+                const counterSpan = document.querySelector('.tap-counter');
+                if (counterSpan) {
+                    counterSpan.textContent = `${state.swarmTaps}/${needed}`;
+                }
+                els.actionFloat.style.transform = 'scale(0.8)';
+                setTimeout(() => { els.actionFloat.style.transform = ''; }, 100);
+
+                if (state.swarmTaps >= needed) {
+                    if (state.swarmTimer) {
+                        clearTimeout(state.swarmTimer);
+                        state.swarmTimer = null;
+                    }
+                    state.monsterActive = false;
+                    els.monsterDisplay.style.display = 'none';
+                    els.actionFloat.style.display = 'none';
+                    setInspectionText('🙌 You shooed away the Swarm of Eyes!', 'safe');
+                    sound.playCorrect();
+                    els.medicineBtns.forEach(btn => btn.disabled = false);
+                    const patient = state.admittedPatient;
+                    if (patient && patient.hint) {
+                        setInspectionText(`🏥 ${patient.name} says: <span class="medicine-hint">${patient.hint}</span>`,
+                            'safe');
+                    }
+                    updateUI();
+                } else {
+                    const remaining = needed - state.swarmTaps;
+                    setInspectionText(
+                        `👀 Swarm of Eyes! Tap "Shoo!" ${remaining} more time${remaining > 1 ? 's' : ''}! <span class="tap-counter">${state.swarmTaps}/${needed}</span>`,
+                        'danger');
+                }
+            } else if (type === 'mimic') {
+                if (state.mimicCalled) return;
+                state.mimicCalled = true;
+                state.mimicRevealed = true;
+                if (state.monsterTimer) {
+                    clearTimeout(state.monsterTimer);
+                    state.monsterTimer = null;
+                }
+                const patient = state.admittedPatient;
+                if (patient && patient.hint) {
+                    setInspectionText(
+                        `📞 Nurse arrived! The real hint is: <span class="real-hint">${state.realHint}</span><br>Now choose the correct medicine!`,
+                        'safe');
+                    sound.playCorrect();
+                }
+                els.monsterDisplay.style.display = 'none';
+                els.actionFloat.style.display = 'none';
+                state.monsterActive = false;
+                els.medicineBtns.forEach(btn => btn.disabled = false);
+                updateUI();
+            }
+        });
+
+        // ─── Medicine selection ───
+        els.medicineBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (state.isGameOver || state.isProcessing || state.monsterActive || !state.admittedPatient || !
+                    state.gameStarted)
+                    return;
+                const chosen = btn.dataset.med;
+                const patient = state.admittedPatient;
+                if (patient.treated) return;
+
+                if (state.monsterType === 'mimic' && !state.mimicRevealed) {
+                    setInspectionText('⚠️ The Mimic is still active! Call the nurse first!', 'danger');
+                    sound.playWrong();
+                    return;
+                }
+
+                state.isProcessing = true;
+                if (chosen === patient.correctMed) {
+                    const reward = 10 + Math.floor(Math.random() * 10);
+                    state.cash += reward;
+                    patient.treated = true;
+                    setInspectionText(`💊 Correct medicine! ${patient.name} cured. +$${reward}`, 'safe');
+                    sound.playHeal();
+                    els.treatmentFx.style.display = 'block';
+                    setTimeout(() => { els.treatmentFx.style.display = 'none'; }, 600);
+                    setTimeout(() => {
+                        state.isProcessing = false;
+                        state.admittedPatient = null;
+                        state.location = 'desk';
+                        targetCamPos.copy(deskCamPos);
+                        spriteGroup.position.set(0, 1.1, 0.1);
+                        els.roomBtn.style.display = 'none';
+                        els.medicineRow.classList.remove('show');
+                        els.medicineBtns.forEach(b => b.disabled = true);
+                        state.monsterType = null;
+                        state.mimicRevealed = false;
+                        state.mimicCalled = false;
+                        nextPatient();
+                    }, 1500);
+                } else {
+                    state.deaths++;
+                    sound.playDeath();
+                    setInspectionText(`💀 Wrong medicine! ${patient.name} died. Deaths: ${state.deaths}/${state.maxDeaths}`,
+                        'danger');
+                    triggerMiniJumpscare();
+                    if (state.deaths >= state.maxDeaths) {
+                        state.isGameOver = true;
+                        updateUI();
+                        triggerGameOverJumpscare();
+                        state.isProcessing = false;
+                        return;
+                    }
+                    setTimeout(() => {
+                        state.isProcessing = false;
+                        state.admittedPatient = null;
+                        state.location = 'desk';
+                        targetCamPos.copy(deskCamPos);
+                        spriteGroup.position.set(0, 1.1, 0.1);
+                        els.roomBtn.style.display = 'none';
+                        els.medicineRow.classList.remove('show');
+                        els.medicineBtns.forEach(b => b.disabled = true);
+                        state.monsterType = null;
+                        state.mimicRevealed = false;
+                        state.mimicCalled = false;
+                        nextPatient();
+                    }, 1500);
+                }
+                updateUI();
+            });
+        });
+
+        // ─── Next patient ───
+        function nextPatient() {
+            if (state.isGameOver) return;
+            state.patientIndex++;
+            if (state.patientIndex >= state.totalPatients) {
+                shiftComplete();
+                return;
+            }
+            const patient = state.patients[state.patientIndex];
+            state.currentPatient = patient;
+            state.inspectedTools = new Set();
+            patient.inspected = { visual: false, camera: false, photo: false };
+            state.admittedPatient = null;
+            state.location = 'desk';
+            targetCamPos.copy(deskCamPos);
+            spriteGroup.position.set(0, 1.1, 0.1);
+            els.roomBtn.style.display = 'none';
+            els.medicineRow.classList.remove('show');
+            els.medicineBtns.forEach(b => b.disabled = true);
+            els.monsterDisplay.style.display = 'none';
+            els.actionFloat.style.display = 'none';
+            state.monsterType = null;
+            state.mimicRevealed = false;
+            state.mimicCalled = false;
+            state.swarmTaps = 0;
+            if (state.shadowTimer) { clearTimeout(state.shadowTimer);
+                state.shadowTimer = null; }
+            if (state.swarmTimer) { clearTimeout(state.swarmTimer);
+                state.swarmTimer = null; }
+            if (state.monsterTimer) { clearTimeout(state.monsterTimer);
+                state.monsterTimer = null; }
+            showPatient(patient);
+            setInspectionText('<span class="hint">🔍 New patient — use all 3 tools</span>');
+            updateUI();
+        }
+
+        function shiftComplete() {
+            const bonus = 20 + state.correct * 2;
+            state.cash += bonus;
+            state.shift++;
+            state.patientIndex = 0;
+            state.totalPatients = 6 + Math.floor(Math.random() * 4);
+            state.correct = 0;
+            state.wrong = 0;
+            state.coffee = Math.min(state.coffee + 2, 6);
+            state.admittedPatient = null;
+            state.location = 'desk';
+            targetCamPos.copy(deskCamPos);
+            spriteGroup.position.set(0, 1.1, 0.1);
+            els.roomBtn.style.display = 'none';
+            els.medicineRow.classList.remove('show');
+            els.medicineBtns.forEach(b => b.disabled = true);
+            els.monsterDisplay.style.display = 'none';
+            els.actionFloat.style.display = 'none';
+            state.monsterType = null;
+            state.mimicRevealed = false;
+            state.mimicCalled = false;
+            state.swarmTaps = 0;
+            state.patients = [];
+            for (let i = 0; i < state.totalPatients; i++) {
+                state.patients.push(generatePatient(i));
+            }
+            state.currentPatient = state.patients[0];
+            state.currentPatient.inspected = { visual: false, camera: false, photo: false };
+            showPatient(state.currentPatient);
+            setInspectionText(`🌙 Shift ${state.shift-1} complete! +$${bonus} bonus, +2 coffee`, 'safe');
+            sound.playChime([523, 659, 784], 0.2);
+            updateUI();
+            setTimeout(() => {
+                setInspectionText('<span class="hint">🔍 New shift — inspect carefully</span>');
+            }, 2000);
+        }
+
+        // ─── Jumpscares ───
+        function triggerMiniJumpscare() {
+            els.jumpscare.style.display = 'flex';
+            els.jumpscare.querySelector('.scary-face').textContent = '👾';
+            els.jumpscare.querySelector('.sub').textContent = '⚠️ WRONG!';
+            sound.playJumpscare();
+            setTimeout(() => { els.jumpscare.style.display = 'none'; }, 400);
+        }
+
+        function triggerGameOverJumpscare() {
+            els.jumpscare.style.display = 'flex';
+            els.jumpscare.querySelector('.scary-face').textContent = '👹';
+            els.jumpscare.querySelector('.sub').textContent = '💀 GAME OVER';
+            sound.playJumpscare();
+            setTimeout(() => {
+                els.jumpscare.style.display = 'none';
+                setInspectionText('💀 GAME OVER — Refresh to restart', 'danger');
+            }, 1500);
+        }
+
+        // ─── Coffee & Shop ───
+        function drinkCoffee() {
+            if (state.coffee <= 0 || state.isGameOver || state.isProcessing || !state.gameStarted) return;
+            state.coffee--;
+            const restore = 20 + Math.floor(Math.random() * 10);
+            state.sanity = Math.min(100, state.sanity + restore);
+            setInspectionText(`☕ Ahh... +${restore} sanity restored`, 'safe');
+            sound.playCoffee();
+            updateUI();
+            setTimeout(() => {
+                if (state.currentPatient && state.location === 'desk') {
+                    const inspectedCount = Object.values(state.currentPatient.inspected).filter(Boolean).length;
+                    if (inspectedCount === 0) {
+                        setInspectionText('<span class="hint">🔍 Use all 3 tools to inspect</span>');
+                    } else if (inspectedCount < 3) {
+                        setInspectionText(`🔍 ${inspectedCount}/3 tools used`);
+                    } else {
+                        setInspectionText('🔍 Fully inspected — Admit or Reject?');
+                    }
+                }
+            }, 1200);
+        }
+
+        function openShop() {
+            if (!state.gameStarted) return;
+            sound.playShop();
+            els.shopOverlay.classList.add('open');
+        }
+
+        function closeShop() { els.shopOverlay.classList.remove('open'); }
+
+        function buyItem(item) {
+            const prices = { coffee: 15, 'sanity-potion': 35, shield: 50 };
+            const price = prices[item];
+            if (state.cash < price) {
+                setInspectionText('❌ Not enough cash!', 'danger');
+                sound.playWrong();
+                return;
+            }
+            state.cash -= price;
+            if (item === 'coffee') {
+                state.coffee += 2;
+                setInspectionText('☕ Bought 2 coffee!', 'safe');
+                sound.playCoffee();
+            } else if (item === 'sanity-potion') {
+                state.sanity = Math.min(100, state.sanity + 40);
+                setInspectionText('🧪 Sanity restored! +40', 'safe');
+                sound.playHeal();
+            } else if (item === 'shield') {
+                state.shieldActive = true;
+                setInspectionText('🛡️ Shield activated!', 'safe');
+                sound.playCorrect();
+            }
+            updateUI();
+            closeShop();
+        }
+
+        // ─── Start Game ───
+        function startGame() {
+            sound.playIntro();
+            els.introOverlay.classList.add('hidden');
+            state.gameStarted = true;
+            initGame();
+            // Resume audio context
+            sound.resume();
+        }
+
+        // ─── Event listeners ───
+        els.toolVisual.addEventListener('click', () => inspectPatient('visual'));
+        els.toolCamera.addEventListener('click', () => inspectPatient('camera'));
+        els.toolPhoto.addEventListener('click', () => inspectPatient('photo'));
+        els.admitBtn.addEventListener('click', () => makeDecision('admit'));
+        els.rejectBtn.addEventListener('click', () => makeDecision('reject'));
+        els.roomBtn.addEventListener('click', goToRoom);
+        els.coffeeBtn.addEventListener('click', drinkCoffee);
+        els.shopOpenBtn.addEventListener('click', openShop);
+        els.closeShopBtn.addEventListener('click', closeShop);
+        els.startBtn.addEventListener('click', startGame);
+        document.querySelectorAll('.buy-btn').forEach(btn => {
+            btn.addEventListener('click', () => buyItem(btn.dataset.item));
+        });
+
+        // ─── Init ───
+        function initGame() {
+            state.deaths = 0;
+            state.sanity = 100;
+            state.cash = 0;
+            state.coffee = 3;
+            state.shift = 1;
+            state.correct = 0;
+            state.wrong = 0;
+            state.patients = [];
+            for (let i = 0; i < state.totalPatients; i++) {
+                state.patients.push(generatePatient(i));
+            }
+            state.currentPatient = state.patients[0];
+            state.currentPatient.inspected = { visual: false, camera: false, photo: false };
+            state.admittedPatient = null;
+            state.location = 'desk';
+            state.isGameOver = false;
+            state.isProcessing = false;
+            state.shieldActive = false;
+            state.monsterActive = false;
+            state.monsterType = null;
+            state.mimicRevealed = false;
+            state.mimicCalled = false;
+            state.swarmTaps = 0;
+            targetCamPos.copy(deskCamPos);
+            spriteGroup.position.set(0, 1.1, 0.1);
+            els.roomBtn.style.display = 'none';
+            els.medicineRow.classList.remove('show');
+            els.medicineBtns.forEach(b => b.disabled = true);
+            els.monsterDisplay.style.display = 'none';
+            els.actionFloat.style.display = 'none';
+            showPatient(state.currentPatient);
+            setInspectionText('<span class="hint">🔍 Inspect with all 3 tools, then decide</span>');
+            updateUI();
+        }
+
+        // ─── Resize ───
+        window.addEventListener('resize', () => {
+            const w = window.innerWidth,
+                h = window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        });
+
+        // ─── Animation loop ───
+        function animate() {
+            requestAnimationFrame(animate);
+            currentCamPos.lerp(targetCamPos, 0.05);
+            camera.position.copy(currentCamPos);
+            camera.lookAt(0, 1.2, 0);
+            controls.update();
+
+            if (patientSprite) {
+                const time = Date.now() * 0.001;
+                patientSprite.material.rotation = Math.sin(time * 0.5) * 0.02;
+            }
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        // ─── Resume audio on interaction ───
+        document.addEventListener('click', () => sound.resume(), { once: true });
+        document.addEventListener('touchstart', () => sound.resume(), { once: true });
+
+        console.log('🐾 Animal Hospital – Complete Edition!');
+        console.log('👤 Shadow Stalker, 👀 Swarm of Eyes, 🎭 The Mimic');
+        console.log('📖 Read the intro to learn the game!');
+    </script>
+</body>
+</html>
